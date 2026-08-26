@@ -111,3 +111,6 @@ AGENTS.md
 .brv/
 .workflows/
 .tmp/
+
+tools/_previews/
+tools/*.png

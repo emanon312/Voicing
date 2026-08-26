@@ -68,7 +68,7 @@ def open_file_in_text_editor(path: Path) -> None:
 def get_native_font_family() -> str:
     platform_name = get_platform()
     if platform_name == "windows":
-        return "'Segoe UI', 'Microsoft YaHei UI', sans-serif"
+        return "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif"
     if platform_name == "darwin":
         return "'-apple-system', 'SF Pro Text', 'PingFang SC', sans-serif"
     return "'Ubuntu', 'Cantarell', 'Noto Sans CJK SC', sans-serif"

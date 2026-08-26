@@ -90,12 +90,14 @@ from voicing_protocol import (
     build_sync_disabled_message,
     build_sync_state_message,
 )
+from ui_icons import make_menu_icon, make_toggle_pixmap
+from ui_theme import Theme, menu_label_font, qr_title_font
 
 # ============================================================
 # Configuration / 配置
 # ============================================================
 APP_NAME = "Voicing"
-APP_VERSION = "2.9.10"
+APP_VERSION = "2.9.11"
 WS_PORT = WEBSOCKET_PORT      # WebSocket port
 AUTO_ENTER_SETTLE_DELAY_SEC = 0.35
 NATIVE_FONT_FAMILY = get_native_font_family()
@@ -985,8 +987,10 @@ class MenuItemWidget(QWidget):
 
     clicked = pyqtSignal()
 
-    def __init__(self, icon_text, text, has_toggle=False, is_checked=False, parent=None):
+    def __init__(self, icon_key, text, has_toggle=False, is_checked=False, parent=None):
         super().__init__(parent)
+        self.icon_key = icon_key
+        self._dpr = None  # refreshed to the target screen's DPR right before the menu shows
         self.has_toggle = has_toggle
         self.is_checked = is_checked
         self._hovered = False
@@ -995,31 +999,27 @@ class MenuItemWidget(QWidget):
         self.setMouseTracking(True)
         self.setCursor(Qt.PointingHandCursor)
 
-        self.setup_ui(icon_text, text, has_toggle, is_checked)
+        self.setup_ui(icon_key, text, has_toggle, is_checked)
 
-    def setup_ui(self, icon_text, text, has_toggle, is_checked):
+    def setup_ui(self, icon_key, text, has_toggle, is_checked):
         """设置 UI"""
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 0, 12, 0)  # 更宽的水平内边距
         layout.setSpacing(10)
 
-        # 图标 - 使用白色
-        self.icon_label = QLabel(icon_text)
-        self.icon_label.setFixedWidth(20)
-        self.icon_label.setStyleSheet("font-size: 14px; background: transparent; color: #FFFFFF;")
+        # 图标 - 矢量绘制，16px（替代 emoji，保持 HiDPI 锐利）
+        self.icon_label = QLabel()
+        self.icon_label.setFixedWidth(22)
+        self.icon_label.setPixmap(make_menu_icon(icon_key).pixmap(16, 16))
+        self.icon_label.setAlignment(Qt.AlignCenter)
         self.icon_label.setAttribute(Qt.WA_TransparentForMouseEvents)
 
-        # 文字 - 使用 Segoe UI 字体（Windows 11 默认字体）
+        # 文字 - 系统原生字体栈，13px Medium + 全清 hinting 提升观感
         self.text_label = QLabel(text)
-        self.text_label.setStyleSheet("""
-            QLabel {
-                color: #FFFFFF;
-                font-family: %s;
-                font-size: 13px;
-                font-weight: 400;
-                background: transparent;
-            }
-        """ % NATIVE_FONT_FAMILY)
+        self.text_label.setFont(menu_label_font(NATIVE_FONT_FAMILY))
+        self.text_label.setStyleSheet(
+            "QLabel { color: %s; background: transparent; }" % Theme.TEXT_QSS
+        )
         self.text_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.text_label.setAttribute(Qt.WA_TransparentForMouseEvents)
 
@@ -1027,10 +1027,10 @@ class MenuItemWidget(QWidget):
         layout.addWidget(self.text_label)
         layout.addStretch()
 
-        # 开关项 - 显示简洁的状态
+        # 开关项 - 暖橙胶囊开关
         if has_toggle:
             self.status_label = QLabel()
-            self.status_label.setFixedWidth(24)
+            self.status_label.setFixedWidth(34)
             self.status_label.setAttribute(Qt.WA_TransparentForMouseEvents)
             self.update_toggle_status(is_checked)
             layout.addWidget(self.status_label)
@@ -1046,10 +1046,10 @@ class MenuItemWidget(QWidget):
 
         if self._pressed:
             # 按下状态 - 更亮的背景
-            painter.setBrush(QColor(255, 255, 255, 25))  # 白色 10% 透明度
+            painter.setBrush(Theme.PRESS_BG)
         elif self._hovered:
             # 悬停状态
-            painter.setBrush(QColor(255, 255, 255, 15))  # 白色 6% 透明度
+            painter.setBrush(Theme.HOVER_BG)
         else:
             painter.setBrush(Qt.transparent)
 
@@ -1069,22 +1069,17 @@ class MenuItemWidget(QWidget):
         super().leaveEvent(event)
 
     def update_toggle_status(self, checked):
-        """更新开关状态 - 使用现代化的开关指示器"""
+        """更新开关状态 - 暖橙胶囊开关"""
         self.is_checked = checked
-        if checked:
-            self.status_label.setText("✓")
-            self.status_label.setStyleSheet("""
-                QLabel {
-                    color: #60CDFF;
-                    font-family: %s;
-                    font-size: 14px;
-                    font-weight: bold;
-                    background: transparent;
-                }
-            """ % NATIVE_FONT_FAMILY)
-        else:
-            self.status_label.setText("")
-            self.status_label.setStyleSheet("background: transparent;")
+        self.status_label.setAlignment(Qt.AlignCenter)
+        self.status_label.setPixmap(make_toggle_pixmap(checked, dpr=self._dpr))
+
+    def set_screen(self, screen):
+        """Re-render the row glyph and toggle at the DPR of the screen they will show on."""
+        self._dpr = screen.devicePixelRatio() if screen is not None else None
+        self.icon_label.setPixmap(make_menu_icon(self.icon_key, dpr=self._dpr).pixmap(16, 16))
+        if self.has_toggle:
+            self.status_label.setPixmap(make_toggle_pixmap(self.is_checked, dpr=self._dpr))
 
     def mousePressEvent(self, event):
         """鼠标按下 - 显示按压反馈"""
@@ -1129,41 +1124,41 @@ class ModernMenuWidget(QWidget):
         self.container.setObjectName("menuContainer")
         self.container.setStyleSheet("""
             #menuContainer {
-                background-color: rgba(32, 32, 32, 245);
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 8px;
+                background-color: %s;
+                border: 1px solid %s;
+                border-radius: 10px;
             }
-        """)
+        """ % (Theme.SURFACE_QSS, Theme.BORDER_QSS))
         container_layout = QVBoxLayout(self.container)
         container_layout.setContentsMargins(4, 6, 4, 6)  # 内边距
         container_layout.setSpacing(4)  # 项间距（4px 网格）
 
         # 显示 QR 码（最顶部）
-        self.qr_btn = MenuItemWidget("📱", "显示 QR 码")
+        self.qr_btn = MenuItemWidget("qr", "显示 QR 码")
         self.qr_btn.clicked.connect(self.show_qr_dialog)
         container_layout.addWidget(self.qr_btn)
 
         # 同步输入
-        self.sync_btn = MenuItemWidget("📡", "同步输入", has_toggle=True, is_checked=True)
+        self.sync_btn = MenuItemWidget("sync", "同步输入", has_toggle=True, is_checked=True)
         self.sync_btn.clicked.connect(self.toggle_sync)
         container_layout.addWidget(self.sync_btn)
 
-        self.paste_mode_btn = MenuItemWidget("⌨", get_paste_mode_label())
+        self.paste_mode_btn = MenuItemWidget("paste", get_paste_mode_label())
         self.paste_mode_btn.clicked.connect(self.cycle_paste_mode)
         container_layout.addWidget(self.paste_mode_btn)
 
         # 开机自启
-        self.startup_btn = MenuItemWidget("🚀", "开机自启", has_toggle=True, is_checked=False)
+        self.startup_btn = MenuItemWidget("power", "开机自启", has_toggle=True, is_checked=False)
         self.startup_btn.clicked.connect(self.toggle_startup)
         container_layout.addWidget(self.startup_btn)
 
         # 打开日志
-        log_btn = MenuItemWidget("📋", "打开日志")
+        log_btn = MenuItemWidget("log", "打开日志")
         log_btn.clicked.connect(self.open_log)
         container_layout.addWidget(log_btn)
 
         # 退出应用
-        quit_btn = MenuItemWidget("🚪", "退出应用")
+        quit_btn = MenuItemWidget("exit", "退出应用")
         quit_btn.clicked.connect(self.quit_app)
         container_layout.addWidget(quit_btn)
 
@@ -1185,6 +1180,17 @@ class ModernMenuWidget(QWidget):
 
     def show_at_position(self, tray_pos):
         """在指定位置显示菜单，视觉左下角对齐鼠标点击位置"""
+        # 按将要显示的屏幕 DPR 重渲染图标/开关，避免混合 DPI 副屏上发虚
+        screen = None
+        if hasattr(QApplication, "screenAt"):
+            screen = QApplication.screenAt(tray_pos)
+        if screen is None:
+            screen = QApplication.primaryScreen()
+        for i in range(self.container.layout().count()):
+            row = self.container.layout().itemAt(i).widget()
+            if isinstance(row, MenuItemWidget):
+                row.set_screen(screen)
+
         self.adjustSize()
         # adjustSize() 对顶层 Popup 窗口给出的宽度偏大（实测比 sizeHint 多约 36px），
         # 导致菜单右边留白、宽度与文字不匹配。强制收紧到内容 sizeHint，使宽度随最长文字自适应。
@@ -1473,7 +1479,9 @@ class QRSuccessOverlay(QWidget):
         ring_progress = min(1.0, progress / 0.82)
         ring_alpha = int(125 * (1.0 - ring_progress) * progress)
         if ring_alpha > 0:
-            ring_pen = QPen(QColor(54, 222, 116, ring_alpha), 3)
+            ring_color = QColor(Theme.SUCCESS)
+            ring_color.setAlpha(ring_alpha)
+            ring_pen = QPen(ring_color, 3)
             ring_pen.setCapStyle(Qt.RoundCap)
             painter.setPen(ring_pen)
             painter.setBrush(Qt.NoBrush)
@@ -1481,7 +1489,9 @@ class QRSuccessOverlay(QWidget):
             painter.drawEllipse(QPointF(0, 0), ring_radius, ring_radius)
 
         check_alpha = int(255 * min(1.0, progress * 1.4))
-        check_pen = QPen(QColor(54, 222, 116, check_alpha), 10)
+        check_color = QColor(Theme.SUCCESS)
+        check_color.setAlpha(check_alpha)
+        check_pen = QPen(check_color, 10)
         check_pen.setCapStyle(Qt.RoundCap)
         check_pen.setJoinStyle(Qt.RoundJoin)
         painter.setPen(check_pen)
@@ -1544,11 +1554,11 @@ class QRCodeDialog(QWidget):
         self.container.setObjectName("qrContainer")
         self.container.setStyleSheet("""
             QWidget#qrContainer {
-                background-color: rgba(32, 32, 32, 245);
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 8px;
+                background-color: %s;
+                border: 1px solid %s;
+                border-radius: 10px;
             }
-        """)
+        """ % (Theme.SURFACE_QSS, Theme.BORDER_QSS))
         cl = QVBoxLayout(self.container)
         # 左右下三边 10px，上方 padding 6（header 18 + spacing 6 额外占用）
         cl.setContentsMargins(10, 6, 10, 10)
@@ -1562,11 +1572,8 @@ class QRCodeDialog(QWidget):
         header_layout.setSpacing(0)
 
         title = QLabel("用 Voicing 手机端扫描")
-        title_font = QFont(get_native_font_family())
-        title_font.setPixelSize(14)
-        title_font.setWeight(QFont.Bold)
-        title.setFont(title_font)
-        title.setStyleSheet("color: #FFFFFF; background: transparent;")
+        title.setFont(qr_title_font(NATIVE_FONT_FAMILY))
+        title.setStyleSheet("color: %s; background: transparent;" % Theme.TEXT_QSS)
         # 水平 + 垂直 全部居中，避免 QLabel 默认上对齐造成文字偏上
         title.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
 
@@ -1834,7 +1841,7 @@ class ModernTrayIcon(QSystemTrayIcon):
         size = 256
 
         # 生成基础圆形图标
-        bg_color = (26, 26, 46, 255)  # #1A1A2E
+        bg_color = (30, 26, 24, 255)  # warm charcoal (matches warm-dark theme)
         base = Image.new('RGBA', (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(base)
         draw.ellipse([0, 0, size-1, size-1], fill=bg_color)
@@ -2040,7 +2047,7 @@ def load_base_icon(size: int = 64) -> Image.Image:
         # 备用图标：简单的圆形
         fallback = Image.new('RGBA', (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(fallback)
-        draw.ellipse([4, 4, size-4, size-4], fill='#2196F3')
+        draw.ellipse([4, 4, size-4, size-4], fill=Theme.PRIMARY_HEX)
         return fallback
 
 

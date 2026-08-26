@@ -15,6 +15,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.9.11] - 2026-08-26
+
+### Added
+
+- PC (Windows/macOS/Linux): desktop UI now uses a warm-dark theme unified with the Android app — menu rows and the QR dialog adopt a warm charcoal surface with the `#D97757` orange accent, and tray icon state colors match the Android theme
+- PC (Windows/macOS): tray menu emoji icons are replaced with crisp inline vector glyphs (QR, sync, keyboard paste, power, document, exit) painted at HiDPI
+- PC (Windows/macOS): on/off switches in the tray menu render as a warm-orange capsule toggle instead of a blue checkmark
+- PC: tray and app icons were redrawn in the warm-dark + orange brand style and synchronized across PC and Android assets
+
+### 新增
+
+- PC (Windows/macOS/Linux)：桌面端 UI 采用与手机端统一的暖暗色主题——菜单行与 QR 弹窗改为暖炭灰表面 + `#D97757` 橙色主色，托盘状态色同步 Android 主题
+- PC (Windows/macOS)：托盘菜单的 emoji 图标替换为清晰的矢量线稿图标（二维码 / 同步 / 键盘粘贴 / 电源 / 文档 / 退出），HiDPI 清晰
+- PC (Windows/macOS)：托盘菜单开关键改为暖橙胶囊开关，替换原来的蓝色对勾
+- PC：托盘与应用图标重绘为暖暗 + 橙色品牌风格，PC 与 Android 双端资源同步
+
+---
+
 ## [2.9.10] - 2026-07-28
 
 ### Fixed
