@@ -66,6 +66,7 @@ jobs:
       - name: Upload release notes artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          retention-days: 7
           name: release-notes
           path: release_notes.md
 
@@ -149,6 +150,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          retention-days: 7
           name: android-apk
           path: android/voice_coding/build/app/outputs/flutter-apk/voicing.apk
 
@@ -189,6 +191,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          retention-days: 7
           name: windows-exe
           path: pc/dist/voicing-windows-x64.exe
 
@@ -262,6 +265,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          retention-days: 7
           name: macos-dmg
           path: pc/release/voicing-macos-arm64.dmg
 
@@ -306,6 +310,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          retention-days: 7
           name: linux-bin
           path: pc/dist/voicing-linux-x86_64
 
